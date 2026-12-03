@@ -65,6 +65,11 @@
   #hdrTitle{display:inline-block;text-wrap:balance}
   main{max-width:520px;margin:0 auto;padding:16px}
   .banner{background:#ECE7DC;border-radius:10px;padding:8px 12px;font-size:14px;color:var(--muted);margin-bottom:12px}
+  .backup{margin:6px 2px 14px;font-size:.88em}
+  .backup summary{cursor:pointer;color:var(--muted,#777);list-style:none;text-align:center;padding:6px;text-decoration:underline;text-underline-offset:3px}
+  .backup summary::-webkit-details-marker{display:none}
+  .backup[open] summary{margin-bottom:8px}
+  .backup .grid button{font-size:.95em;opacity:.85}
   .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
   h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-0.01em}
   h1{font-size:30px;line-height:1.15;margin:4px 0 8px}
@@ -270,7 +275,7 @@ function home(){
   <div class="box">
     <div class="eyebrow blue">${L("Scenario","Senaryo")} ${S.scen}</div>
     <h2>${esc(sc.name())}</h2>
-    <p class="muted">${L("Scan the cards in any order. When you are ready, scan a decision card.","Kartları istediğin sırayla okut. Hazır olduğunda bir karar kartı okut.")}</p>
+    <p class="muted">${L("Scan the cards in any order. You don't have to look at all of them. When you are ready, scan a decision card.","Kartları istediğin sırayla okut. Hepsine bakmak zorunda değilsin. Hazır olduğunda bir karar kartı okut.")}</p>
     <div class="progress" aria-hidden="true"><div style="width:${n/NTOP*100}%"></div></div>
     <div class="muted">${L(`${n} of ${NTOP} cards reviewed`,`İncelenen kart: ${n}/${NTOP}`)}</div>
   </div>
@@ -281,9 +286,8 @@ function home(){
     </div>
     <p class="muted" id="camMsg"></p>
   </div>
-  <div class="box">
-    <div class="eyebrow">${L("Backup mode","Yedek mod")}</div>
-    <p class="muted" style="margin-top:4px">${L("If the camera doesn't work, pick the card here.","Kamera çalışmazsa kartı buradan seç.")}</p>
+  <details class="backup" ${backupOpen?"open":""} ontoggle="backupOpen=this.open; if(this.open) log('backup_open')">
+    <summary>${L("Camera not working? Pick the card manually","Kamera çalışmıyor mu? Kartı elle seç")}</summary>
     <div class="grid">
       ${Object.entries(TOPICS).map(([k,t])=>`<button class="${S.reviewed[k]?"done":""}" onclick="openCard('${k}','fallback')">${S.reviewed[k]?"✓ ":""}${esc(t.title())}</button>`).join("")}
     </div>
@@ -291,14 +295,15 @@ function home(){
       ${Object.entries(DECISIONS).map(([k,t])=>`<button onclick="openCard('${k}','fallback')">${esc(t())}</button>`).join("")}
       <button onclick="openCard('withdraw','fallback')">${L("Change my decision","Kararımı değiştir")}</button>
     </div>
-  </div>`;
+  </details>`;
 }
 
-let scanner=null, scanning=false, lastWrong="";
+let scanner=null, scanning=false, lastWrong="", backupOpen=false;
+function openBackup(){const d=document.querySelector(".backup"); if(d) d.open=true; backupOpen=true;}
 function toggleScanner(){ scanning?stopScanner():startScanner(); }
 function startScanner(){
   const msg=$("#camMsg");
-  if(typeof Html5Qrcode==="undefined"){msg.textContent=L("QR library could not load. Use backup mode.","QR kütüphanesi yüklenemedi. Yedek modu kullan.");return}
+  if(typeof Html5Qrcode==="undefined"){msg.textContent=L("QR library could not load. Pick the card manually below.","QR kütüphanesi yüklenemedi. Kartı aşağıdan elle seç.");openBackup();return}
   scanner=new Html5Qrcode("reader");
   scanner.start({facingMode:"environment"},{fps:10,qrbox:(w,h)=>{const s=Math.floor(Math.min(w,h)*0.8);return{width:s,height:s}}},
     text=>{if(!scanning)return; const c=parseCard(text);
@@ -306,8 +311,8 @@ function startScanner(){
       if(c.sc&&c.sc!==S.scen){msg.textContent=L(`This card is from Scenario ${c.sc}. Please use the Scenario ${S.scen} cards.`,`Bu kart Senaryo ${c.sc} destesinden. Lütfen Senaryo ${S.scen} kartlarını kullan.`);if(text!==lastWrong){lastWrong=text;log("wrong_scenario",{card:c.id,card_scen:c.sc})}return}
       stopScanner(); openCard(c.id,"qr")},
     ()=>{}
-  ).then(()=>{scanning=true;$("#camBtn").textContent=L("Close camera","Kamerayı kapat");msg.textContent=L("Hold the card's QR code inside the frame.","Kartın QR kodunu çerçeveye getir.")})
-   .catch(e=>{msg.textContent=L("Camera could not open (","Kamera açılamadı (")+e+L("). Use backup mode.","). Yedek modu kullan.");log("camera_error",{err:String(e)})});
+  ).then(()=>{scanning=true;$("#camBtn").textContent=L("Close camera","Kamerayı kapat");msg.textContent=L("Hold the phone about 20–30 cm (a hand span) from the card, with the QR code inside the frame.","Telefonu karttan yaklaşık 20–30 cm (bir karış) uzakta tut, QR kod çerçevenin içinde olsun.")})
+   .catch(e=>{msg.textContent=L("Camera could not open (","Kamera açılamadı (")+e+L("). Pick the card manually below.","). Kartı aşağıdan elle seç.");openBackup();log("camera_error",{err:String(e)})});
 }
 /* Card QR payload: "A-TOPIC-PURPOSE" (scenario + card id). Bare ids ("topic_purpose") and URLs ending in #id also work. */
 function parseCard(text){
